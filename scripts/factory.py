@@ -1,0 +1,109 @@
+import mlflow
+import torch
+from torch.optim.lr_scheduler import StepLR
+from scripts.train import train
+from scripts.utils import reset_seed, generate_random_names
+from hyperopt import hp, fmin, tpe, Trials, space_eval, STATUS_OK
+from enum import Enum
+from functools import partial
+
+
+random_run_names = iter(generate_random_names(1000 * 10))
+
+
+class FunkType(Enum):
+    MODEL = 0
+    DATA = 1
+    TEST = 2
+    SCORE = 3
+    
+
+def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False,
+                 use_cross_validation=False, 
+                 create_model = None, 
+                 create_dataloader = None,
+                 test_model = None,
+                 scoring_func = None):
+    
+    train_params = params.pop('train_params')
+    model_params = params.pop('model_params')
+    data_params = params.pop('data_params')
+    params |= train_params | model_params | data_params
+    
+    with mlflow.start_run(run_name=next(random_run_names), nested=nested_mlflow) as run:
+        
+        mlflow.log_params(params)
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    
+        reset_seed()
+        train_data, validation_data, test_data = create_dataloader(**data_params)
+        
+        reset_seed() 
+        model: torch.nn.Module = create_model(**model_params)
+        
+        optim = torch.optim.AdamW
+        optim_params = {
+            'lr': params['lr'],
+            'weight_decay': params['weight_decay']
+        }
+        loss_fn = params['loss']
+        lr_scheduler = StepLR
+        lr_scheduler_params = {
+            'step_size': params['lr_scheduler_step'],
+            'gamma': params['lr_scheduler_gamma']
+        }
+        
+        
+        if use_cross_validation:
+            raise NotImplementedError
+        else:
+            validation_eval = train(model, train_data, validation_data, optim, loss_fn, params['epochs'], 
+              optimizer_params=optim_params, lr_scheduler=lr_scheduler, lr_scheduler_params=lr_scheduler_params, disable_tqmd=disable_tqmd, 
+              train_log_frequency=20, validation_log_frequency=1)
+        
+        test_eval = test_model(test_data, device)
+        score = scoring_func(vali=validation_eval, test=test_eval)
+        
+        if log_model:
+            mlflow.pytorch.log_model(model, "WeatherPredictor")
+            
+        if save_model:
+            torch.save(model.state_dict(), f'checkpoints/{model.__name__()}/{run.info.run_id}')
+        
+    return {
+        'loss': score,
+        'status': STATUS_OK,
+        'model': model,
+        'params': params
+    }
+
+
+class TrainFunctionFactory:
+    
+    registry = {}
+    
+    @classmethod
+    def create(cls, name: str, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False, use_cross_validation=False):
+        if len(cls.registry[name]) < 4:
+            raise ValueError("Not all necessary functions are registred")
+        return partial(run_training, 
+                       log_model=log_model, 
+                       disable_tqmd=disable_tqmd, 
+                       nested_mlflow=nested_mlflow, 
+                       save_model=save_model, 
+                       use_cross_validation=use_cross_validation,
+                       create_model=cls.registry[name][FunkType.MODEL], 
+                       create_dataloader=cls.registry[name][FunkType.DATA],
+                       test_model=cls.registry[name][FunkType.TEST],
+                       scoring_func=cls.registry[name][FunkType.SCORE])
+        
+    @classmethod
+    def register(cls, name: str, type: FunkType):
+        def wrapper(func):
+            if cls.registry.get(name):
+                cls.registry[name][type] = func
+            else:
+                cls.registry[name] = {type: func}
+            return func
+        return wrapper
+    

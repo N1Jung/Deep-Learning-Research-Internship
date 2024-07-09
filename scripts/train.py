@@ -8,6 +8,8 @@ from torch.utils.data import DataLoader
 from torch import nn
 from typing import Any
 from torch.optim.lr_scheduler import LRScheduler
+import pandas as pd
+from sklearn.model_selection import BaseCrossValidator, cross_val_score
 
 
 def train_step(model: nn.Module, 
@@ -133,7 +135,7 @@ def train(model: nn.Module,
           lr_scheduler_params: dict[str, Any] = {},
           disable_tqmd: bool = False,
           train_log_frequency: int = 0,
-          validation_log_frequency: int = 0):
+          validation_log_frequency: int = 0) -> dict[str, float]:
     """
     Train a PyTorch model.
 
@@ -169,6 +171,11 @@ def train(model: nn.Module,
         Frequency (in batches) for logging training metrics (default is 0, meaning no logging).
     validation_log_frequency : int, optional
         Frequency (in epochs) for logging validation metrics (default is 0, meaning no logging).
+        
+    Returns
+    -------
+    dict[str, float]
+        The valedation metrics of the last epoch
     """
   
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -191,5 +198,15 @@ def train(model: nn.Module,
             mlflow.log_metrics(eval_results, step=epoch, synchronous=False)
         if lr_scheduler is not None:
             scheduler.step()
-            
-            
+    
+    return eval_results
+
+
+def cross_validate_timeseries(data: pd.DataFrame, n_splits: int = 5):
+    
+    from sklearn.model_selection import TimeSeriesSplit
+
+    tscv = TimeSeriesSplit(n_splits=n_splits)
+    
+    for split_train, split_validate in tscv.split(data):
+        ...
