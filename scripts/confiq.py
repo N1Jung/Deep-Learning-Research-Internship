@@ -8,7 +8,7 @@ TRAIN_SPLIT = 0.75
 VALEDATION_SPLIT = 0.15
 TEST_SPLIT = 0.1
 ML_FLOW_TRACKING_URI = "sqlite:///mlflow.db"
-EXPERIMENT_NAME = "Hyperparameter Tuning of the model WeatherPredictor"
+# EXPERIMENT_NAME = "Hyperparameter Tuning of the model WeatherPredictor"
 
 # Task 2
 WEATHER_DATA_DIR = "weather_data"

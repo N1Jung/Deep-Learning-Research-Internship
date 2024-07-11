@@ -10,6 +10,7 @@ from typing import Any
 from torch.optim.lr_scheduler import LRScheduler
 import pandas as pd
 from sklearn.model_selection import BaseCrossValidator, cross_val_score
+from scripts.eval import eval
 
 
 def train_step(model: nn.Module, 

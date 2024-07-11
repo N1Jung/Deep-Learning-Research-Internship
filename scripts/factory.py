@@ -33,7 +33,6 @@ def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow
     with mlflow.start_run(run_name=next(random_run_names), nested=nested_mlflow) as run:
         
         mlflow.log_params(params)
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
         reset_seed()
         train_data, validation_data, test_data = create_dataloader(**data_params)
@@ -61,14 +60,16 @@ def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow
               optimizer_params=optim_params, lr_scheduler=lr_scheduler, lr_scheduler_params=lr_scheduler_params, disable_tqmd=disable_tqmd, 
               train_log_frequency=20, validation_log_frequency=1)
         
-        test_eval = test_model(test_data, device)
-        score = scoring_func(vali=validation_eval, test=test_eval)
+        test_eval = test_model(model, test_data)
+        mlflow.log_metrics(test_eval)
+        
+        score = scoring_func(validation_data, validation_eval)
         
         if log_model:
             mlflow.pytorch.log_model(model, "WeatherPredictor")
             
         if save_model:
-            torch.save(model.state_dict(), f'checkpoints/{model.__name__()}/{run.info.run_id}')
+            torch.save(model.state_dict(), f'checkpoints/WeatherPredictor/{run.info.run_id}')
         
     return {
         'loss': score,
