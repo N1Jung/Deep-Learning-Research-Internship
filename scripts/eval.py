@@ -6,6 +6,8 @@ from torcheval.metrics import Metric
 from scripts.datasets import WeatherTimeSeriesDataSetV3
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib import rc
+from matplotlib.ticker import MaxNLocator
 
 
 def eval(model: nn.Module,
@@ -17,19 +19,19 @@ def eval(model: nn.Module,
     """
     Evaluate a PyTorch model on evaluation data.
 
-    Parameters
-    ----------
-    model : nn.Module
+    Args
+    ----
+    model: nn.Module
         The PyTorch model to evaluate.
-    eval_data : DataLoader
+    eval_data: DataLoader
         DataLoader containing evaluation data.
-    loss_fn : nn.Module
+    loss_fn: nn.Module
         Loss function for computing the evaluation loss.
-    device : torch.device
+    device: torch.device
         Device (CPU or GPU) used to perform evaluation on.
-    eval_metrics : dict[str, Metric], optional
+    eval_metrics: dict[str, Metric], optional
         Dictionary of evaluation metrics (e.g., accuracy, F1-score).
-    eval_type : str, optional
+    eval_type: str, optional
         Type of evaluation (default is "Validation").
 
     Returns
@@ -73,60 +75,107 @@ def eval(model: nn.Module,
     return metrics_result
 
 
+from torch import nn
+from scripts.loss import mse_weighted_sequence_loss
+from random import randint
+
+
 def multi_step_eval(model: nn.Module,
                     eval_data: DataLoader,
-                    loss_fn: nn.Module,
                     steps: int,
                     device: torch.device,
-                    save_predictions = False):
+                    addtional_feature_size: int = 3,
+                    save_predictions = False,
+                    feature_names = []) -> tuple[float, list] | float:
+    """
+    Evaluate a PyTorch model using multi-step predictions.
     
+    - The model is evaluated at each prediction step. The result is then combined with additional
+    features such as the hour, month and day of the year, which encode seasonal information for the
+    model. This is then added as the last element of the new input sequence, which is then used in
+    the next prediction step.
+    - The loss function used is a weighted sequence loss. It calculates the mean square error (MSE) 
+    between the predicted sequences and the real sequences, whereby the 1-step prediction is not taken 
+    into account. Each subsequent step is weighted more heavily with 
+    linearly increasing weights. The weighted loss encourages the model to focus on longer-term predictions, 
+    when this function is used, for example, to calculate a score for hyperparameter tuning.
+    - If the save_prediction flag is set to true, the results are saved every 200 batches in a dictionary,
+    which can then be used to plot the results.
+
+    Args
+    ----
+    model: nn.Module
+        The PyTorch model to evaluate.
+    eval_data: DataLoader
+        DataLoader containing evaluation data.
+    steps: int
+        Number of future steps to predict. 
+    device: torch.device
+        Device (CPU or GPU) used to perform evaluation on.
+    addtional_feature_size: int, optional: 
+        Size of additional features (if any) in input data. Defaults to 3.
+    save_predictions: bool, optional: 
+        Whether to save predictions. Defaults to False.
+    feature_names: list, optional: 
+        Names of predicted features (if saving predictions). Defaults to [].
+
+    Raises
+    ------
+    ValueError
+        If the feature names are not specified when the save_prediction flag is set to true
+
+    Returns
+    -------
+    tuple[float, list] | float
+        - If save_prediction is true, the tuple from the loss and a list of dictionaries
+            - 'ground_truth': Ground truth values 
+            - 'prediction': Predicted values
+            - 'sequence_df': DataFrame containing the initial input sequence for visualisation purposes
+        
+        containing the prediction is returned
+        - If save_prediction is false, the loss is returned.
+    """
     model.eval()
+    
+    if save_predictions:
+        if not feature_names:
+            raise ValueError('If predictions are saved, the names of the predicted features must be known')
     
     loss = 0
     predictions = []
+    save_frequency = 50
     
     with torch.no_grad():
         
-        for i, (x_eval, y_eval, time) in enumerate(eval_data):
-            x_eval, y_eval, time = x_eval.to(device), y_eval.to(device), time.to(device)
-            x = x_eval
-            for i in range(steps):
-                x = model(x)
-                if time.shape[-1] != 0:
-                    x = torch.cat([x, time[i]], dim=1)
-                x_eval = torch.roll(x_eval, -1, 1)
-                x_eval[-1] = x
-                x = x_eval
-            loss += loss_fn(x, y_eval)
-            if save_predictions:
-                predictions.append({'ground_truth':y_eval.detach().cpu().numpy(), 'prediction':x.detach().cpu().numpy(), 'sequence_length': x_eval.shape[1]})
-            
-    return loss / len(eval_data), predictions
-    
-    
-def plot_timeseries_predictions(test_df: pd.DataFrame, predictions: dict[str, np.ndarray], feature: str, index: int, gap: int = 6):
-    
-    prediction_steps = predictions[index]['prediction'].shape[0]
-    sequence_length = predictions[index]['sequence_length']
-    
-    fig, ax = plt.subplots(figsize=(10, 15))
-    data = test_df.iloc[np.arange(index, sequence_length * gap, gap)]
-    new_time_index = [data.index[-1] + i * pd.DateOffset(hour=1) for i in range(1, prediction_steps + 1)]
-    new_time_index = data.index.to_list() + new_time_index
-    
-    ...
-    
+        weights = torch.linspace(1, 2, steps-1, device=device)
         
-    
-    # def predict_n_steps(self, start: torch.Tensor, time_info: torch.Tensor, steps: int = 10):
-    #     result = []
-    #     x = start
-    #     for i in range(steps):
-    #         x = start
-    #         x = self(x)
-    #         result.append(x)
-    #         if i < steps - 1:
-    #             x = torch.cat([x, time_info[0][self.output_feature_dim:]], dim=1)
-    #             start = torch.roll(start, shifts=-1, dims=1)
-    #             start[:, -1] = x
-    #     return torch.cat(result).reshape(-1, steps, self.output_feature_dim)
+        for i, (x_eval, y_eval) in enumerate(eval_data):
+            
+            x_eval, y_eval = x_eval.to(device), y_eval.to(device)
+            x = x_eval
+            
+            if save_predictions and i % save_frequency == 0:
+                random_int = randint(0, len(eval_data) - 1)
+                initial_input_sequence = x_eval[random_int, :, :-addtional_feature_size].detach().clone().cpu().numpy()
+            
+            if addtional_feature_size > 0:
+                features = y_eval[:, :, -addtional_feature_size:]
+                y_eval = y_eval[:, :, :-addtional_feature_size]
+            
+            for j in range(steps):
+                x = model(x_eval)
+                if addtional_feature_size > 0:
+                    x = torch.cat([x, features[:, j]], dim=1)
+                x_eval = x_eval.roll(-1, 1)
+                x_eval[:, -1] = x
+            
+            # 1-step prediction is not taken into account for the multi-step loss; each subsequent step is weighted more heavily
+            loss += mse_weighted_sequence_loss(x_eval[:, -(steps-1):, :-addtional_feature_size], y_eval[:, -(steps-1):], weights)
+            
+            if save_predictions and i % save_frequency == 0:
+                ground_truth = y_eval[random_int].detach().cpu().numpy()
+                prediction = x_eval[random_int, -steps:, :-addtional_feature_size].detach().cpu().numpy()
+                sequence_df = pd.DataFrame(initial_input_sequence, index=np.arange(-initial_input_sequence.shape[0]+1, 1), columns=feature_names)
+                predictions.append({'ground_truth': ground_truth, 'prediction': prediction, 'sequence_df': sequence_df})
+
+    return (loss / len(eval_data), predictions) if save_predictions else loss / len(eval_data)

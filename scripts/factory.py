@@ -85,7 +85,7 @@ class TrainFunctionFactory:
     
     @classmethod
     def create(cls, name: str, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False, use_cross_validation=False):
-        if len(cls.registry[name]) < 4:
+        if len(cls.registry.get(name, {})) < 4:
             raise ValueError("Not all necessary functions are registred")
         return partial(run_training, 
                        log_model=log_model, 
