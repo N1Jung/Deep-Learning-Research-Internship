@@ -60,3 +60,4 @@ def download_weather_dataset():
         with zipfile.ZipFile(file_path:=os.path.join(DATA_DIR, WEATHER_DATA_DIR, file)) as f:
             f.extractall(os.path.join(DATA_DIR, WEATHER_DATA_DIR))
         os.remove(file_path)
+        

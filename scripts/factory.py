@@ -19,7 +19,7 @@ class FunkType(Enum):
     
 
 def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False,
-                 use_cross_validation=False, 
+                 use_cross_validation=False, log_score=True,
                  create_model = None, 
                  create_dataloader = None,
                  test_model = None,
@@ -52,18 +52,23 @@ def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow
             'gamma': params['lr_scheduler_gamma']
         }
         
-        
         if use_cross_validation:
             raise NotImplementedError
         else:
-            validation_eval = train(model, train_data, validation_data, optim, loss_fn, params['epochs'], 
-              optimizer_params=optim_params, lr_scheduler=lr_scheduler, lr_scheduler_params=lr_scheduler_params, disable_tqmd=disable_tqmd, 
-              train_log_frequency=20, validation_log_frequency=1)
+            validation_eval = train(model, 
+                                    train_data, 
+                                    validation_data if not type(validation_data) is tuple else validation_data[0], 
+                                    optim, loss_fn, params['epochs'], optimizer_params=optim_params, 
+                                    lr_scheduler=lr_scheduler, lr_scheduler_params=lr_scheduler_params, 
+                                    disable_tqmd=disable_tqmd, train_log_frequency=20, validation_log_frequency=1)
         
         test_eval = test_model(model, test_data)
         mlflow.log_metrics(test_eval)
         
-        score = scoring_func(validation_data, validation_eval)
+        score = scoring_func(model, validation_data, validation_eval)
+        
+        if log_score:
+            mlflow.log_metric('Valedation Score', score)
         
         if log_model:
             mlflow.pytorch.log_model(model, "WeatherPredictor")
@@ -84,7 +89,7 @@ class TrainFunctionFactory:
     registry = {}
     
     @classmethod
-    def create(cls, name: str, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False, use_cross_validation=False):
+    def create(cls, name: str, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False, use_cross_validation=False, log_score=True):
         if len(cls.registry.get(name, {})) < 4:
             raise ValueError("Not all necessary functions are registred")
         return partial(run_training, 
@@ -93,6 +98,7 @@ class TrainFunctionFactory:
                        nested_mlflow=nested_mlflow, 
                        save_model=save_model, 
                        use_cross_validation=use_cross_validation,
+                       log_score=log_score,
                        create_model=cls.registry[name][FunkType.MODEL], 
                        create_dataloader=cls.registry[name][FunkType.DATA],
                        test_model=cls.registry[name][FunkType.TEST],

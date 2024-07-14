@@ -3,11 +3,7 @@ import torch
 from torch.utils.data import DataLoader
 from torch import nn
 from torcheval.metrics import Metric
-from scripts.datasets import WeatherTimeSeriesDataSetV3
 import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib import rc
-from matplotlib.ticker import MaxNLocator
 
 
 def eval(model: nn.Module,
@@ -143,7 +139,7 @@ def multi_step_eval(model: nn.Module,
     
     loss = 0
     predictions = []
-    save_frequency = 50
+    save_frequency = 20
     
     with torch.no_grad():
         
