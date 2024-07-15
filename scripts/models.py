@@ -1,6 +1,12 @@
 import torch
 from torch import nn
 
+STR_TO_ACTIVATION_FUNC_MAP = {
+    'relu': nn.ReLU,
+    'gelu': nn.GELU,
+    'leaky_relu': nn.LeakyReLU
+}
+
 
 class WeatherPredictor(torch.nn.Module):
     
@@ -15,3 +21,65 @@ class WeatherPredictor(torch.nn.Module):
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         return self.output(x)
+    
+    
+class LinearBlock(nn.Module):
+    
+    def __init__(self, in_features: int, 
+                 out_features: int, 
+                 activation: str = 'relu', 
+                 dropout_rate=0.2, 
+                 use_batch_norm=True) -> None:
+        super(LinearBlock, self).__init__()
+        self.linear = nn.Linear(in_features=in_features, out_features=out_features)
+        self.dropout = nn.Dropout(dropout_rate)
+        self.norm = nn.BatchNorm1d(out_features)
+        self.activation = STR_TO_ACTIVATION_FUNC_MAP[activation]
+        self.use_batch_norm = use_batch_norm
+        
+    def forward(self, X):
+        X = self.linear(X)
+        X = self.dropout(X)
+        if self.use_batch_norm:
+            X = self.norm(X)
+        return self.activation(X)
+    
+       
+class HeartDiseaseClassifier(nn.Module):
+    
+    def __init__(self,
+                 num_features: int = 13, 
+                 hidden_layer_size: int = 256,
+                 num_hidden_layers: int = 1,
+                 dropout_rate: float = 0.2,
+                 activation: str = 'relu',
+                 embedding_dim: int = 3,
+                 embedding_dropout_rate: float = 0.2,
+                 use_bce_with_logits_loss: bool = False,
+                 use_batch_norm: bool = True,
+                 num_embeddings: list[int] = [5, 3, 3, 3]) -> None:
+        super(HeartDiseaseClassifier, self).__init__()
+        self.embedding_layers = nn.ModuleList([nn.Embedding(n, embedding_dim) for n in num_embeddings])
+        self.embedding_dropout = nn.Dropout(embedding_dropout_rate)
+        
+        self.net_modules = [
+            LinearBlock(num_features + len(num_embeddings) * (embedding_dim - 1), hidden_layer_size, 
+                        activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm),
+            *[LinearBlock(hidden_layer_size, hidden_layer_size, 
+                          activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm) 
+                            for _ in range(num_hidden_layers)],
+            LinearBlock(hidden_layer_size, int(hidden_layer_size / 4), 
+                        activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm),
+            nn.Linear(int(hidden_layer_size / 4), 1)]
+        
+        if not use_bce_with_logits_loss:
+            self.net_modules += [nn.Sigmoid()]
+        
+        self.net = nn.Sequential(*self.net_modules)           
+        
+    def forward(self, x_cont, x_cat):
+        x = torch.cat([emb_layer(x_cat[:, i]) for i, emb_layer in enumerate(self.embedding_layers)], 1)
+        x = self.embedding_dropout(x)
+        x = torch.cat([x_cont, x], 1)
+        return self.net(x.float())
+    

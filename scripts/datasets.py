@@ -3,6 +3,26 @@ import numpy as np
 from torch.utils.data import Dataset, DataLoader
 from typing import Any
 
+
+class HeartDiseaseDataset(Dataset):
+    
+    def __init__(self, data: pd.DataFrame, categorical_features=['cp', 'restecg', 'slope', 'thal']) -> None:
+        super(HeartDiseaseDataset, self).__init__()
+        self.data = data
+        self.categorical_features = categorical_features
+        
+    def __getitem__(self, index):
+        x = self.data.iloc[index]
+        x_num, x_cat, target = (
+            x.drop(self.categorical_features + ['target']).to_numpy(), 
+            x[self.categorical_features].to_numpy(),
+            x['target'])
+        return (x_num, x_cat), target
+    
+    def __len__(self):
+        return self.data.shape[0]
+    
+
 class SimpleTimeSeriesWindowDataset(Dataset):
     """ 
     A PyTorch dataset for time series data.
