@@ -11,10 +11,11 @@ from torch.optim.lr_scheduler import LRScheduler
 import pandas as pd
 from sklearn.model_selection import BaseCrossValidator, cross_val_score
 from scripts.eval import eval
+from scripts.stopper import EarlyStopper
 
 
 def train_step(model: nn.Module, 
-               x_batch: torch.Tensor, 
+               x_batch: torch.Tensor | tuple[torch.Tensor], 
                y_batch: torch.Tensor, 
                optimizer: Optimizer, 
                loss_fn: nn.Module, 
@@ -50,7 +51,7 @@ def train_step(model: nn.Module,
     outputs = model(x_batch)
     loss = loss_fn(outputs, y_batch)
     for m in training_metrics:
-        training_metrics[m].update(outputs, y_batch)
+        training_metrics[m].update(outputs, y_batch.int())
     loss.backward()
     optimizer.step()
     return loss
@@ -116,7 +117,7 @@ def train_epoch(model: nn.Module,
             running_loss += loss.item()
             data.set_postfix(loss=(loss_metric:=round(running_loss/(i+1), 8)))
             if log_frequency > 0 and (i + 1) % log_frequency == 0:
-                training_metrics_results = {k: v.item() for k, v in training_metrics.items()}
+                training_metrics_results = {k: v.compute().item() for k, v in training_metrics.items()}
                 training_metrics_results['Loss'] = loss_metric
                 mlflow.log_metrics(training_metrics_results, step=epoch['step'])
             epoch['step'] += 1
@@ -186,28 +187,37 @@ def train(model: nn.Module,
     if lr_scheduler is not None:
         scheduler: LRScheduler = lr_scheduler(optim, **lr_scheduler_params)
     loss_func = loss_fn(**loss_fn_params)
-    # stopper = EarlyStopper()
+    # stopper = EarlyStopper(patience=5)
     c = Counter({'step': 0, 'epoch': 0})
           
     for epoch in range(epochs):
         c['epoch'] = epoch
         train_epoch(model, training_data, optim, loss_func, c, device, training_metrics, disable_tqmd, train_log_frequency)
         eval_results = eval(model, validaton_data, loss_func, device, validation_metrics)
-        # if stopper.early_stop(eval_results['Validation Loss']):
-        #     break
         if validation_log_frequency > 0 and (epoch + 1) % validation_log_frequency == 0:
             mlflow.log_metrics(eval_results, step=epoch, synchronous=False)
+        # if stopper.early_stop(eval_results['Validation Loss']):
+        #     mlflow.log_param('Training stopped at epoch', epoch)
+        #     break
         if lr_scheduler is not None:
             scheduler.step()
     
     return eval_results
 
 
-def cross_validate_timeseries(data: pd.DataFrame, n_splits: int = 5):
-    
-    from sklearn.model_selection import TimeSeriesSplit
-
-    tscv = TimeSeriesSplit(n_splits=n_splits)
-    
-    for split_train, split_validate in tscv.split(data):
-        ...
+def run_cross_valedation(model: nn.Module, 
+                         initial_weights: dict, 
+                         train_dataloaders: list[DataLoader], 
+                         valedation_dataloaders: list[DataLoader], 
+                         mlflow_run_name: str,
+                         **training_params) -> dict[str, float]:
+    for i, (train_split, validation_split) in enumerate(zip(train_dataloaders, valedation_dataloaders)):
+        # Resetting the weights
+        model.load_state_dict(initial_weights)
+        
+        with mlflow.start_run(run_name=mlflow_run_name, nested=True) as cv_run:
+            validation_eval = train(model, train_split, validation_split, **training_params)
+            
+        
+            
+    return validation_eval

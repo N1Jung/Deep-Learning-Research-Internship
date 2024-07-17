@@ -19,4 +19,7 @@ def generate_random_names(num):
 
 def to_dataframe(X: np.array, columns=None, index=None):
     return pd.DataFrame(X, columns=columns, index=index, dtype=np.float32)
-    
+
+
+def flatten_nested_dict(d):
+    return pd.json_normalize(d, sep='_').to_dict(orient='records')[0]

@@ -17,7 +17,23 @@ class HeartDiseaseDataset(Dataset):
             x.drop(self.categorical_features + ['target']).to_numpy(), 
             x[self.categorical_features].to_numpy(),
             x['target'])
-        return (x_num, x_cat), target
+        return (x_num, x_cat.astype(np.int64)), np.array(target, dtype=np.float32)
+    
+    def __len__(self):
+        return self.data.shape[0]
+    
+    
+class HeartDiseaseDatasetSimple(Dataset):
+    
+    def __init__(self, data: pd.DataFrame, features=[]) -> None:
+        super(HeartDiseaseDatasetSimple, self).__init__()
+        self.data = data
+        self.features = features
+        
+    def __getitem__(self, index):
+        x = self.data.iloc[index]
+        features, target = x[self.features].to_numpy(), x['target']
+        return features.astype(np.float32), np.array(target, dtype=np.float32)
     
     def __len__(self):
         return self.data.shape[0]

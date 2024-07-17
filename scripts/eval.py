@@ -63,7 +63,7 @@ def eval(model: nn.Module,
                 running_loss += loss.item()
             
             for m in eval_metrics:
-                eval_metrics[m].update(eval_outputs, y_eval)
+                eval_metrics[m].update(eval_outputs, y_eval.int())
         
         metrics_result = {k: v.compute().item() for k, v in eval_metrics.items()}
         metrics_result[eval_type + ' Loss'] = running_loss / (i + scaling_factor)

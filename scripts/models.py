@@ -27,14 +27,19 @@ class LinearBlock(nn.Module):
     
     def __init__(self, in_features: int, 
                  out_features: int, 
-                 activation: str = 'relu', 
+                 activation: str | dict = 'relu', 
                  dropout_rate=0.2, 
                  use_batch_norm=True) -> None:
         super(LinearBlock, self).__init__()
         self.linear = nn.Linear(in_features=in_features, out_features=out_features)
         self.dropout = nn.Dropout(dropout_rate)
         self.norm = nn.BatchNorm1d(out_features)
-        self.activation = STR_TO_ACTIVATION_FUNC_MAP[activation]
+        if isinstance(activation, str):
+            self.activation = STR_TO_ACTIVATION_FUNC_MAP[activation]()
+        else:
+            act = list(activation.keys())[0]
+            params = activation[act]
+            self.activation = STR_TO_ACTIVATION_FUNC_MAP[act](**params)
         self.use_batch_norm = use_batch_norm
         
     def forward(self, X):
@@ -48,11 +53,11 @@ class LinearBlock(nn.Module):
 class HeartDiseaseClassifier(nn.Module):
     
     def __init__(self,
-                 num_features: int = 13, 
+                 num_features: int = 22, 
                  hidden_layer_size: int = 256,
                  num_hidden_layers: int = 1,
                  dropout_rate: float = 0.2,
-                 activation: str = 'relu',
+                 activation: str | dict = 'relu',
                  embedding_dim: int = 3,
                  embedding_dropout_rate: float = 0.2,
                  use_bce_with_logits_loss: bool = False,
@@ -63,7 +68,7 @@ class HeartDiseaseClassifier(nn.Module):
         self.embedding_dropout = nn.Dropout(embedding_dropout_rate)
         
         self.net_modules = [
-            LinearBlock(num_features + len(num_embeddings) * (embedding_dim - 1), hidden_layer_size, 
+            LinearBlock(num_features, hidden_layer_size, 
                         activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm),
             *[LinearBlock(hidden_layer_size, hidden_layer_size, 
                           activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm) 
@@ -78,8 +83,41 @@ class HeartDiseaseClassifier(nn.Module):
         self.net = nn.Sequential(*self.net_modules)           
         
     def forward(self, x_cont, x_cat):
-        x = torch.cat([emb_layer(x_cat[:, i]) for i, emb_layer in enumerate(self.embedding_layers)], 1)
-        x = self.embedding_dropout(x)
-        x = torch.cat([x_cont, x], 1)
-        return self.net(x.float())
+        if len(self.embedding_layers) > 0:
+            x = torch.cat([emb_layer(x_cat[:, i]) for i, emb_layer in enumerate(self.embedding_layers)], 1)
+            x = self.embedding_dropout(x)
+            x = torch.cat([x_cont, x], 1)
+        else:
+            x = x_cont
+        return self.net(x.float()).reshape(x.shape[0])
+    
+    
+class HeartDiseaseClassifierSimple(nn.Module):
+    
+    def __init__(self,
+                 num_features: int = 23, 
+                 hidden_layer_size: int = 256,
+                 num_hidden_layers: int = 1,
+                 dropout_rate: float = 0.2,
+                 activation: str | dict = 'relu',
+                 use_batch_norm: bool = True) -> None:
+        super(HeartDiseaseClassifierSimple, self).__init__()
+        
+        self.net_modules = [
+            LinearBlock(num_features, hidden_layer_size, 
+                        activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm),
+            *[LinearBlock(hidden_layer_size, hidden_layer_size, 
+                          activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm) 
+                            for _ in range(num_hidden_layers)],
+            LinearBlock(hidden_layer_size, int(hidden_layer_size / 4), 
+                        activation=activation, dropout_rate=dropout_rate, use_batch_norm=use_batch_norm),
+            nn.Linear(int(hidden_layer_size / 4), 1)]
+        
+        self.net = nn.Sequential(*self.net_modules) 
+        self.sigmoid = nn.Sigmoid()
+                  
+        
+    def forward(self, x):
+        return self.sigmoid(self.net(x).reshape(x.shape[0]))
+    # .reshape(x.shape[0])
     
