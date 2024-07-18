@@ -3,7 +3,7 @@ import torch
 from torch.optim.lr_scheduler import StepLR
 from scripts.train import train, run_cross_valedation
 from scripts.utils import reset_seed, generate_random_names, flatten_nested_dict
-from hyperopt import hp, fmin, tpe, Trials, space_eval, STATUS_OK
+from hyperopt import STATUS_OK
 from enum import Enum
 from functools import partial
 

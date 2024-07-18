@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 from matplotlib import rc
 from matplotlib.ticker import MaxNLocator
 import pandas as pd, numpy as np
+import torch
 
 
 def plot_timeseries_predictions(sequence_df: pd.DataFrame, ground_truth: np.ndarray, prediction: np.ndarray, figsize=(10, 5)):
@@ -34,4 +35,39 @@ def plot_timeseries_predictions(sequence_df: pd.DataFrame, ground_truth: np.ndar
     
     plt.tight_layout()
     plt.show()
+    
+    
+def plot_confusion_matrix(model, data):
+    import matplotlib.pylab as pylab
+    from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
+    from matplotlib import style
+    style.use('seaborn-v0_8-paper')
+    params = {'legend.fontsize': 'large',
+         'axes.labelsize': 'large',
+         'axes.titlesize': 'xx-large',
+         'axes.titleweight': 'bold',
+         'xtick.labelsize': 'medium',
+         'ytick.labelsize': 'medium'}
+    pylab.rcParams.update(params)
+    
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.eval()
+    
+    cm = np.array([[0, 0], [0, 0]])
+
+    for X_test, y_test in data:
+        X_test, y_test = X_test.to(device), y_test.to(device)
+        y_pred = model(X_test)
+        cm += confusion_matrix(y_test.int().detach().cpu().numpy(), torch.where(y_pred < 0.5, 0, 1).detach().cpu().numpy())
+
+    # logging confusion matrix, modified version of 
+    # https://stackoverflow.com/questions/60480777/plotting-already-calculated-confusion-matrix-using-python
+    fig, ax = plt.subplots()
+    ls = [0, 1]
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=ls)
+    disp.plot(include_values=True, cmap='Blues', ax=ax)
+    plt.title('Confusion Matrix', fontsize=18)
+    plt.tight_layout()
+    fig.savefig('confusion_matrix_test.png')
+    plt.close(fig=fig)
     

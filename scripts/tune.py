@@ -1,15 +1,16 @@
 import hyperopt
-from hyperopt import hp, fmin, tpe, Trials, space_eval, STATUS_OK
+from hyperopt import fmin, tpe, Trials
 import mlflow
 import numpy as np
 from scripts.confiq import RANDOM_SEED
 import torch
+from scripts.factory import random_run_names
 
 
-def run_hyperopt_tuning(objective_fn, search_space, model_name, name='random-dog-123', max_evals=40):
+def run_hyperopt_tuning(objective_fn, search_space, model_name, name=None, max_evals=40):
     # Nested mlflow from here: https://mlflow.org/docs/latest/getting-started/quickstart-2/index.html
     
-    with mlflow.start_run(run_name=name) as run:
+    with mlflow.start_run(run_name=name if name else next(random_run_names)) as run:
     
         trials = Trials()
 
@@ -27,7 +28,7 @@ def run_hyperopt_tuning(objective_fn, search_space, model_name, name='random-dog
     
         mlflow.log_params(best_options)
         mlflow.log_metric("Validation Score", best_run['loss'])
-        mlflow.pytorch.log_model(best_run['model'], "HeartClassifier")
+        mlflow.pytorch.log_model(best_run['model'], model_name)
         torch.save(best_run['model'].state_dict(), f'checkpoints/{model_name}/{run.info.run_id}')
         
     return best_options
