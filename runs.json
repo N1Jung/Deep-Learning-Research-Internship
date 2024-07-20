@@ -1,0 +1,59 @@
+{
+    "unknown-mongoose-479": {
+        "train_params": {
+            "epochs": 65,
+            "lr": 0.15,
+            "lr_scheduler_gamma": 0.24728647245946808,
+            "lr_scheduler_step": 11,
+            "weight_decay": 0.01
+        },
+        "model_params": {
+            "activation": "relu",
+            "dropout_rate": 0.2709831827070643,
+            "hidden_size": 64,
+            "num_hidden_layers": 2,
+            "use_batch_norm": true
+        },
+        "data_params": {
+            "batch_size": 32
+        }
+    },
+    "best_run_full_ds": {
+        "train_params": {
+            "lr": 0.0002,
+            "weight_decay": 0.1,
+            "epochs": 124,
+            "lr_scheduler_step": 10,
+            "lr_scheduler_gamma": 0.1639383388384595
+        },
+        "model_params": {
+            "hidden_size": 256,
+            "num_hidden_layers": 0,
+            "dropout_rate": 0.29741060779142625,
+            "activation": "relu",
+            "use_batch_norm": false
+        },
+        "data_params": {
+            "batch_size": 8
+        }
+    },
+    "basline_good_params": {
+        "train_params": {
+            "lr": 0.09,
+            "weight_decay": 0.0001,
+            "epochs": 124,
+            "lr_scheduler_step": 18,
+            "lr_scheduler_gamma": 0.1639383388384595
+        },
+        "model_params": {
+            "hidden_size": 64,
+            "num_hidden_layers": 2,
+            "dropout_rate": 0.40769678893243544,
+            "activation": "relu",
+            "use_batch_norm": true
+        },
+        "data_params": {
+            "batch_size": 16
+        }
+    }
+}
