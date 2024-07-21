@@ -7,6 +7,7 @@ from hyperopt import STATUS_OK
 from enum import Enum
 from functools import partial
 from typing import Callable
+import os
 
 # Get random names for training; convert to iter so that next(random_run_names) retrives the next random name
 random_run_names = iter(generate_random_names(1000 * 100))
@@ -23,7 +24,7 @@ class FunkType(Enum):
     
 
 def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False,
-                 use_cross_validation=False, log_score=True,
+                 use_cross_validation=False, log_score=True, model_name='WeatherPredictor',
                  create_model: Callable | None = None, 
                  create_dataloader: Callable | None = None,
                  test_model: Callable | None = None,
@@ -118,11 +119,11 @@ def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow
             mlflow.log_metric('Valedation Score', score)
         
         if log_model:
-            mlflow.pytorch.log_model(model, "WeatherPredictor")
+            mlflow.pytorch.log_model(model, model_name)
             
         if save_model:
-            torch.save(model.state_dict(), f'checkpoints/WeatherPredictor/{run.info.run_id}')
-        
+            torch.save(model.state_dict(), os.path.join('checkpoints', model_name, run.info.run_id))
+
     return {
         'loss': score,
         'status': STATUS_OK,
@@ -182,6 +183,7 @@ class TrainFunctionFactory:
                        save_model=save_model, 
                        use_cross_validation=use_cross_validation,
                        log_score=log_score, 
+                       model_name=name,
                        create_model=cls.registry[name][FunkType.MODEL], 
                        create_dataloader=cls.registry[name][FunkType.DATA],
                        test_model=cls.registry[name][FunkType.TEST],

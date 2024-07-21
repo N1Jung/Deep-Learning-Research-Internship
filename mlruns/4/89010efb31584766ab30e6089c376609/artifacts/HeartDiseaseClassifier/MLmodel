@@ -1,0 +1,21 @@
+artifact_path: HeartDiseaseClassifier
+flavors:
+  python_function:
+    config:
+      device: null
+    data: data
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pytorch
+    pickle_module_name: mlflow.pytorch.pickle_module
+    python_version: 3.12.3
+  pytorch:
+    code: null
+    model_data: data
+    pytorch_version: 2.3.0
+mlflow_version: 2.14.1
+model_size_bytes: 33841
+model_uuid: 925eb4b91a5a4c6b82b25b17c6dde5c0
+run_id: 89010efb31584766ab30e6089c376609
+utc_time_created: '2024-07-21 20:33:59.313449'

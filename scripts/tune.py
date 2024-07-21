@@ -6,6 +6,7 @@ from scripts.confiq import RANDOM_SEED
 import torch
 from scripts.factory import random_run_names
 from typing import Callable
+import os
 
 
 def run_hyperopt_tuning(objective_fn: Callable, search_space: dict, model_name: str, name: str | None = None, max_evals: int=40):
@@ -51,7 +52,7 @@ def run_hyperopt_tuning(objective_fn: Callable, search_space: dict, model_name: 
         mlflow.log_params(best_options)
         mlflow.log_metric("Validation Score", best_run['loss'])
         mlflow.pytorch.log_model(best_run['model'], model_name)
-        torch.save(best_run['model'].state_dict(), f'checkpoints/{model_name}/{run.info.run_id}')
-        
+        torch.save(best_run['model'].state_dict(), os.path.join('checkpoints', model_name, run.info.run_id))
+
     return best_options
 
