@@ -120,6 +120,7 @@ class SimpleTimeSeriesWindowDataset(Dataset):
     Create dataset with sampling rate of 6 and sequence lenth of 10. 
     That means data is sampled hourly from data.
     >>> dataset = SimpleTimeSeriesWindowDataset('data_path', 10, ['p (mbar)', 'T (degC)'], sample=6) 
+    >>> dataset.data
     """
     
     def __init__(self, data: pd.DataFrame | str, 

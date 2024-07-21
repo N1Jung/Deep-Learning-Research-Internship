@@ -177,7 +177,7 @@ def train(model: nn.Module,
     Returns
     -------
     dict[str, float]
-        The valedation metrics of the last epoch
+        The valedation metrics of the last epoch.
     """
   
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
