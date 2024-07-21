@@ -1,7 +1,7 @@
 hyperopt @ git+https://github.com/hyperopt/hyperopt.git
 matplotlib==3.8.4
 mlflow==2.14.1
-numpy==2.0.0
+numpy
 pandas==2.2.2
 scikit_learn==1.4.2
 # torch==2.3.0
