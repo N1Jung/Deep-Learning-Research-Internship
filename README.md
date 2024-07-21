@@ -17,6 +17,7 @@
 - In general, this code was mainly developed on Linux. There may be path-related problems with mlflow, so it is recommended to set the log_model flag to false if they occur. Also there can be small path-related bugs where we forgot to use os independent path.
 - This code was **NOT** tested on goolge colab and likely it will throw an error.
 - Each function and class used in one of the notebooks is commented in Numpydoc style
+- If data commands don't work, the folder data_replace contains relacement data
 
 
 ## MLFlow
