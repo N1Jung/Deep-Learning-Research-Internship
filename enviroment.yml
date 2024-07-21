@@ -1,0 +1,7 @@
+name: dlri-group-2
+channels:
+  - defaults
+dependencies:
+  - pip
+  - pip:
+    - -r requirements.txt
