@@ -94,7 +94,7 @@ def download_weather_dataset():
     """
     
     for file in tqdm(WEATHER_DATA_FILE_NAMES, unit=' Files downloaded', desc='Downloading'):
-        url = os.path.join(BASE_MPI_URL, file)
+        url = f"{BASE_MPI_URL}/{file}"
         if download_data(url, WEATHER_DATA_DIR, file):
             continue
         with zipfile.ZipFile(file_path:=os.path.join(DATA_DIR, WEATHER_DATA_DIR, file)) as f:

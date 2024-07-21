@@ -20,7 +20,7 @@ def plot_timeseries_predictions(sequence_df: pd.DataFrame, ground_truth: np.ndar
     prediction = np.concatenate([last_sequence_item, prediction])
     
     if sequence_df.shape[1] > 1:
-        axes = sequence_df.plot(subplots=True, figsize=figsize, title='Multi step prediction', color='lightblue')
+        axes = sequence_df.plot(subplots=True, figsize=figsize, title='Multi-step prediction', color='lightblue')
         for i, ax in enumerate(axes):
             ax.xaxis.set_major_locator(MaxNLocator(integer=True))
             ax.plot(np.arange(0, prediction.shape[0]), prediction[:, i], color='green')
@@ -29,7 +29,7 @@ def plot_timeseries_predictions(sequence_df: pd.DataFrame, ground_truth: np.ndar
             ax.set_ylabel(sequence_df.columns[i])
             ax.legend(["previous sequence", "prediction", "ground truth"], loc='upper left')
     else: 
-        ax = sequence_df.plot(figsize=(10, 5), title='Multi step prediction', color='lightblue')
+        ax = sequence_df.plot(figsize=(10, 5), title='Multi-step prediction', color='lightblue')
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.plot(np.arange(0, prediction.shape[0]), prediction, color='green')
         ax.plot(np.arange(0, ground_truth.shape[0]), ground_truth, color='red')
