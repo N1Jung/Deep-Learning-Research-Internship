@@ -3,6 +3,7 @@ import numpy as np
 
 
 def fft_denoise(series: pd.Series, filter_frequency=0.1) -> pd.Series:
+    # Not used
     n = series.shape[0]
     frequency = np.fft.fft(series, n)
     psd = frequency * np.conj(frequency) / n
@@ -12,6 +13,23 @@ def fft_denoise(series: pd.Series, filter_frequency=0.1) -> pd.Series:
 
 
 def iqr_outlier_removal(series: pd.Series, threshold=1.5) -> pd.Series:
+    """
+    Applies the interquartile range method for outlier removal to a pandas series.
+    Outliers are replaced using forward fill.
+
+    Args
+    ----
+    series: pd.Series: 
+        series from which outliers will be removed
+    threshold: float, optional 
+        Multiplier for the interquartile range method. Defaults to 1.5.
+        
+
+    Returns
+    -------
+    pd.Series
+        Cleaned series with removed outliers.
+    """
     copy = series.copy()
     q1 = copy.quantile(0.25)
     q2 = copy.quantile(0.75)
@@ -23,6 +41,7 @@ def iqr_outlier_removal(series: pd.Series, threshold=1.5) -> pd.Series:
 
 
 def zscore_outlier_removal(series: pd.Series, threshold=6) -> pd.Series:
+    # Not used
     copy = series.copy()
     mu = copy.mean()
     std = copy.std()

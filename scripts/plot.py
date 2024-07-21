@@ -6,7 +6,9 @@ import torch
 
 
 def plot_timeseries_predictions(sequence_df: pd.DataFrame, ground_truth: np.ndarray, prediction: np.ndarray, figsize=(10, 5)):
-    
+    """
+    Plots timeseries prediction and groundtruth
+    """
     font = {'weight' : 'bold',
         'size'   : 14}
     rc('font', **font)
@@ -38,6 +40,9 @@ def plot_timeseries_predictions(sequence_df: pd.DataFrame, ground_truth: np.ndar
     
     
 def plot_confusion_matrix(model, data):
+    """
+    Plots the confusion matrix based on the model and data
+    """
     import matplotlib.pylab as pylab
     from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
     from matplotlib import style

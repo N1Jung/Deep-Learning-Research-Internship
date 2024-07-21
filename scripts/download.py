@@ -13,6 +13,10 @@ LOGGER = create_logger(__name__)
 
 class DownloadProgressBar(tqdm):
     """
+    Progress bar for tracking download progress
+    
+    Source
+    ------
     https://stackoverflow.com/questions/15644964/python-progress-bar-and-downloads
     https://github.com/tqdm/tqdm#hooks-and-callbacks
     """
@@ -23,13 +27,45 @@ class DownloadProgressBar(tqdm):
 
 
 def is_file_downloaded(name: str, search_dir: str = DATA_DIR) -> bool:
+    """
+    Checks if a file with the specified name exists in the given directory.
+
+    Args
+    ----
+    name : str
+        Name of the file to check.
+    search_dir : str, optional
+        Directory to search for the file. Default is DATA_DIR.
+
+    Returns
+    -------
+    bool
+        True if the file exists, False otherwise.
+    """
     for _, _, files in os.walk(search_dir):
         if any([name.split('.')[0] in file for file in files]):
             return True
     return False
 
 
-def download_data(url: str, dataset_name: str, file_name: str) -> None:
+def download_data(url: str, dataset_name: str, file_name: str) -> bool:
+    """
+    Downloads dataset data from the specified URL and saves it in the specified folder with the specified name.
+    
+    Args
+    ----
+    url: str
+        URL of the data to be downloaded.
+    dataset_name: str
+        Name of the folder, where the dataset will be saved.
+    file_name: str
+        Name of the file to save the data
+    
+    Returns
+    -------
+    bool
+        True if the file was already downloaded, False otherwise. 
+    """
 
     data_dir = os.path.join(DATA_DIR, dataset_name)
 
@@ -51,7 +87,11 @@ def download_data(url: str, dataset_name: str, file_name: str) -> None:
     
     return False
 
+
 def download_weather_dataset():
+    """
+    Downloads the MPI weather dataset for timeseries prediction.
+    """
     
     for file in tqdm(WEATHER_DATA_FILE_NAMES, unit=' Files downloaded', desc='Downloading'):
         url = os.path.join(BASE_MPI_URL, file)

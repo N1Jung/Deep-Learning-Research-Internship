@@ -211,6 +211,7 @@ def run_cross_valedation(model: nn.Module,
                          valedation_dataloaders: list[DataLoader], 
                          mlflow_run_name: str,
                          **training_params) -> dict[str, float]:
+    # Tried but decided to not use it
     for i, (train_split, validation_split) in enumerate(zip(train_dataloaders, valedation_dataloaders)):
         # Resetting the weights
         model.load_state_dict(initial_weights)

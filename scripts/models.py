@@ -51,6 +51,7 @@ class LinearBlock(nn.Module):
     
        
 class HeartDiseaseClassifier(nn.Module):
+    # This class was not used; implements a model able to learn embeddings
     
     def __init__(self,
                  num_features: int = 22, 
@@ -119,5 +120,4 @@ class HeartDiseaseClassifierSimple(nn.Module):
         
     def forward(self, x):
         return self.sigmoid(self.net(x).reshape(x.shape[0]))
-    # .reshape(x.shape[0])
     

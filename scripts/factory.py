@@ -6,12 +6,16 @@ from scripts.utils import reset_seed, generate_random_names, flatten_nested_dict
 from hyperopt import STATUS_OK
 from enum import Enum
 from functools import partial
+from typing import Callable
 
-
+# Get random names for training; convert to iter so that next(random_run_names) retrives the next random name
 random_run_names = iter(generate_random_names(1000 * 100))
 
 
 class FunkType(Enum):
+    """
+    Enum for differentiating and registering the various function types used in run_training.
+    """
     MODEL = 0
     DATA = 1
     TEST = 2
@@ -20,10 +24,43 @@ class FunkType(Enum):
 
 def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False,
                  use_cross_validation=False, log_score=True,
-                 create_model = None, 
-                 create_dataloader = None,
-                 test_model = None,
-                 scoring_func = None):
+                 create_model: Callable | None = None, 
+                 create_dataloader: Callable | None = None,
+                 test_model: Callable | None = None,
+                 scoring_func: Callable | None = None):
+    """
+    Runs the training process for hyperparameter tuning.
+
+    Args
+    ----
+    params: dict
+        Dictionary containing hyperparameters.
+    log_model: bool, optional: 
+        Whether to log the model. Defaults to False.
+    disable_tqmd: bool, optional
+        Whether to disable tqmd. Defaults to True.
+    nested_mlflow: bool, optional 
+        Whether nested mlflow is used. Defaults to True.
+    save_model: bool, optional
+        Whether to save the model. Defaults to False.
+    use_cross_validation: bool, optional
+        Whether to use cross validation. Defaults to False.
+    log_score: bool, optional
+        Whether to log the score of the objective/training function. Defaults to True.
+    create_model: Callable | None
+        Function to create the model. Defaults to None.
+    create_dataloader: Callable | None
+        Function to create data loaders for training, validation and testing. Defaults to None.
+    test_model: Callable | None 
+        Function to evaluate the model on test data. Defaults to None.
+    scoring_func: Callable | None
+        Function to compute the validation score. Defaults to None.
+
+    Returns
+    -------
+    dict
+        Dictionary containing loss(validation score), status, trained model, and parameters.
+    """
     
     train_params = params.pop('train_params')
     training_metrics = train_params.pop('training_metrics', {})
@@ -95,11 +132,47 @@ def run_training(params: dict, log_model=False, disable_tqmd=True, nested_mlflow
 
 
 class TrainFunctionFactory:
+    """
+    Factory class for creating training and objective functions for hyperparameter tuning.
+    """
     
+    # Dict, that contains all registered hooks/functions
     registry = {}
     
     @classmethod
     def create(cls, name: str, log_model=False, disable_tqmd=True, nested_mlflow=True, save_model=False, use_cross_validation=False, log_score=True):
+        """
+        Creates the objective/training function by inserting the 
+        registered hooks in the run_training function using partiel function application 
+        with functools partial.
+
+        Args
+        ----
+        name: str
+            Name of the model, for which the objective/training function is created for.
+        log_model: bool, optional: 
+            Whether to log the model. Defaults to False.
+        disable_tqmd: bool, optional
+            Whether to disable tqmd. Defaults to True.
+        nested_mlflow: bool, optional 
+            Whether nested mlflow is used. Defaults to True.
+        save_model: bool, optional
+            Whether to save the model. Defaults to False.
+        use_cross_validation: bool, optional
+            Whether to use cross validation. Defaults to False.
+        log_score: bool, optional
+            Whether to log the score of the objective/training function. Defaults to True.
+
+        Raises
+        ------
+        ValueError
+            If not all required functions are registered for the model
+
+        Returns
+        -------
+        Callable
+            Objective/training function
+        """
         if len(cls.registry.get(name, {})) < 4:
             raise ValueError("Not all necessary functions are registred")
         return partial(run_training, 
@@ -116,6 +189,17 @@ class TrainFunctionFactory:
         
     @classmethod
     def register(cls, name: str, type: FunkType):
+        """
+        Python decorator that registers a function for the specified 
+        type to a model with the specified name.
+
+        Args
+        ----
+        name: str
+            Name of the model for which the function is registered.
+        type: FunkType 
+            Type of registered function.
+        """
         def wrapper(func):
             if cls.registry.get(name):
                 cls.registry[name][type] = func
