@@ -28,3 +28,4 @@ The training runs are logged using mlflow. To open the ui run the following comm
 
 I am not sure if using a db from another pc causes problems. If this is the case delete the db and the mlruns folder.
 MLFlow will create new ones but the data saved will of course not be viewable.
+Due to GitHub's file size limitations, mlflow.db was removed from the Git history during the migration from the university's GitLab instance.
